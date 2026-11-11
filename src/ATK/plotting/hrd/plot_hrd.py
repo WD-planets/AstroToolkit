@@ -1,6 +1,6 @@
 from importlib.resources import files
 
-import matplotlib.cm as cm
+from matplotlib import colormaps
 import numpy as np
 import pandas as pd
 from astropy.io import fits
@@ -38,7 +38,7 @@ def gaussian_density_colours(x: np.ndarray, y: np.ndarray, cmap, as_hex: bool = 
 
 
 def get_sub_cmap(name, vmin=0.0, vmax=1.0, n=256):
-    base = cm.get_cmap(name)
+    base = colormaps[name]
     colors = base(np.linspace(vmin, vmax, n))
 
     return LinearSegmentedColormap.from_list(f"{name}_sub_{vmin}_{vmax}", colors)

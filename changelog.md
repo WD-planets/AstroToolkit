@@ -104,6 +104,13 @@ Changes
 - Added vizier_mirror and simbad_mirror config keys to allow the use of Vizier and SIMBAD mirrors while CDS is experiencing issues
 - Added vizier_caching option to enable/disable caching of astroquery Vizier data. Enabled by default
 
+
+2.0.5 Changes
+=============
+- Fixed dependency issue with matplotlib < 3.5
+- Added path to SDSS spectral query in I/O tutorial
+
+
 ===============
 To-Do Pre-Paper
 ===============

@@ -24,7 +24,7 @@ In this tutorial, the aforementioned **IO methods** will be demonstrated on a :c
 
 from ATK import query
 
-sdss_query = query("spectrum", targets=2802295461460467072, survey="sdss")
+sdss_query = query("spectrum", targets=2802295461460467072, survey="sdss", path="example_spectrum.fits.gz")
 sdss_query.show()
 
 # %%
