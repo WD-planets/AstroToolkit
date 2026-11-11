@@ -11,8 +11,6 @@ from astropy.timeseries import LombScargle, LombScargleMultiband
 if TYPE_CHECKING:
     from ....structures.Lightcurve import Lightcurve
 
-warnings.filterwarnings("ignore", category=RuntimeWarning)
-
 
 def format_lc_data(lcs: list[Lightcurve] | Lightcurve):
     if isinstance(lcs, list):
@@ -44,7 +42,9 @@ def do_ls(lcs: list[Lightcurve] | Lightcurve, min: float, max: float, samples: i
     else:
         ls = LombScargle(mjd, brightness, brightness_err)
 
-    power = ls.power(freqs).value
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)
+        power = ls.power(freqs).value
 
     if np.isnan(power).all():
         best_freq = 0.0 * (1 / u.day)

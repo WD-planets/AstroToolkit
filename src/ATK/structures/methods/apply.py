@@ -53,8 +53,8 @@ def apply_methods(struct: DataSet, method: str, *args, **kwargs):
     if method in data_group_methods:
         # collect by target key
         data = []
-        keys = list(set([ctnr._target_key for ctnr in struct.data]))
-        surveys = list(set([ctnr.survey for ctnr in struct.data]))
+        keys = list(dict.fromkeys([ctnr._target_key for ctnr in struct.data]))
+        surveys = list(dict.fromkeys([ctnr.survey for ctnr in struct.data]))
 
         for survey in surveys:
             survey_containers = [ctnr for ctnr in struct.data if ctnr.survey == survey]

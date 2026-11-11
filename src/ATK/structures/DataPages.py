@@ -146,7 +146,7 @@ class DataPages:
             self._save_by_target(target)
         # id -> Target
         elif isinstance(target, int):
-            self._save_by_id(target)
+            self._save_by_id(target, fname)
         else:
             raise TypeError(f"Unsupported target type: {type(target)}")
 

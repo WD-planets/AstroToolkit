@@ -31,3 +31,8 @@ This project has received funding from the European Research Council (ERC) under
         <img src="https://raw.githubusercontent.com/WD-planets/AstroToolkit/latest/docs/source/_static/erc_logo_light.png" width="200">
     </picture>
 </p>
+
+License
+=======
+
+This project is licensed under the BSD 3-Clause License. See the LICENSE.rst file for details.

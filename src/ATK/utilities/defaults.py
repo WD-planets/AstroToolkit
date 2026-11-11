@@ -22,7 +22,7 @@ PLOT_DIMENSIONS = {
     "lightcurve": [2, 1],
     "hrd": [2, 2],
     "powspec": [2, 2],
-    "datatable": [2, 1],
+    "datatable": [4, 2],
 }
 
 CONNECTION_ERRORS = (TimeoutError, ConnectionError, ConnectTimeout, HTTPError, requests_HTTPError, RetryError)

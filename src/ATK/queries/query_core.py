@@ -206,7 +206,7 @@ def recreate_struct(kind: str, targeting: list[Target], **arguments) -> DataSet:
 
         if primary_header["ATK_EXCEPTION"]:
             warnings.warn(
-                f"Exception was encountered during data retrieval for file '{arguments['path']}'.Query will be re-run and local file will be overwritten."
+                f"Exception was encountered during data retrieval for file '{arguments['path']}'. Query will be re-run and local file will be overwritten."
             )
             return None
 

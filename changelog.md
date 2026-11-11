@@ -96,6 +96,23 @@ Changes
 + other stuff that I forgot to write down
 
 
+2.0.4 Changes
+=============
+- Fixed datapages save_by_id not receiving fname
+- DataSets now more reliably retain container/plot order
+- Improved DataTable aesthetics, and stored text now dynamically downsizes to fit table
+- Added vizier_mirror and simbad_mirror config keys to allow the use of Vizier and SIMBAD mirrors while CDS is experiencing issues
+- Added vizier_caching option to enable/disable caching of astroquery Vizier data. Enabled by default
+
+===============
+To-Do Pre-Paper
+===============
+- units currently get converted to a set of pre-defined units - users should be able to use whatever valid units they want
+- pandas series vs numpy arrays
+- improve spectral fitting/radial velocity fitting
+    - max_width gets triggered too easily if spectrum is cropped since it is based on a fraction of the width, not the resolution
+    - Scoring: The score only measures how tightly the matched lines fit. It doesn’t reward the number of matches, so a chance two-line coincidence can beat a real four-line match. Ranking by match count, with scatter as the tiebreak, would be more robust.
+    - Could also weight matches based on line strength
 
 =========
 To-Do Now
@@ -104,6 +121,8 @@ To-Do Now
     - replace 'star' with e.g. system, source, etc.
     - check docstrings / comments
     - check type hints
+- add spectral fitting to technical docs
+- test sub groups of frequency peaks in power spectra (currently if signal is dominated by a weird signal like 0.001 etc., this and its harmonics are tested, which leaves the other possible real signals untested)
 
 
 ===========
@@ -111,6 +130,7 @@ To-Do Later
 ===========
 improved testing
 
+- add option to switch between grid/row/column layout for multiple figs
 - get full set of spectral lines from NIST for rv fitting?
 - rename tutorial .py files
 - function/docs links in code examples (like for external libraries)?
@@ -144,5 +164,3 @@ improved testing
 - add annotations to ATK keywords in fits headers
 - let spectral peak fitting work in velocity-space (?)
 - image overlay DataFrame -> Table
-
-- AI thing (?)

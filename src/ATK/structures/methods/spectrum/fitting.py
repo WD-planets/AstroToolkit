@@ -38,6 +38,28 @@ MIN_EDGE_POINTS = 4  # minimum number of points to use in continuum estimation
 
 FINAL_PLOTTING_WIDTH = 4  # width of final plotted Gaussian in sigma
 
+MIN_FIT_POINTS = 5  # minimum number of pixels in a window before a Gaussian fit is attempted
+FALSE_FEATURE_SIGMA = 2.5  # peak must exceed this many sigma above the local running median to survive
+
+# the ways curve_fit can fail: no convergence / empty or non-finite data / fewer points than parameters
+FIT_ERRORS = (RuntimeError, ValueError, TypeError)
+
+
+def empty_filtering() -> dict:
+    """
+    Placeholder filtering info for a failed fit, with the same keys as a completed fit
+    """
+
+    return {
+        "peak_width": [np.nan],
+        "peak_amp": np.nan,
+        "peak_snr": np.nan,
+        "peak_pix": np.nan,
+        "local_noise": np.nan,
+        "local_std": np.nan,
+        "continuum_h": np.nan,
+    }
+
 
 def gaussian(x: np.ndarray, h: float, a: float, mu: float, sigma: float, sign: int = -1):
     return h + sign * a * np.exp(-0.5 * ((x - mu) / sigma) ** 2)
@@ -91,23 +113,36 @@ def fit_gaussian(plot: figure, spectrum: Spectrum, p0: dict, snr_limit: float):
     # get width of one sample (pixel)
     d_pix = np.mean(np.diff(spectrum.wavelength))
 
-    # define initial locoal window
+    # define initial local window
     init_pad = INIT_LOCAL_WIN_WIDTH * d_pix
     local_mask = (spectrum.wavelength >= p0["mu"] - init_pad) & (spectrum.wavelength <= p0["mu"] + init_pad)
     local_x, local_y = spectrum.wavelength[local_mask], spectrum.flux[local_mask]
 
+    if len(local_x) < MIN_FIT_POINTS:
+        return None, f"initial window too small ({len(local_x)} px)", empty_filtering()
+
     # set up priors
     p0["sigma"] = 3 * d_pix
     p0["h"] = np.median(local_y)
-    p0["a"] = np.abs(p0["h"] - local_y.min()) if p0["sign"] == -1 else np.abs(local_y.max() - p0["h"])
+
+    amp = np.abs(p0["h"] - local_y.min()) if p0["sign"] == -1 else np.abs(local_y.max() - p0["h"])
+    p0["a"] = -p0["sign"] * amp  # model is h - a*exp(...), so emission needs a < 0
 
     # set up basic Gaussian model
     model = make_gaussian({})
     free_p0 = [p0[k] for k in GAUSS_PARAMS]
 
     # get initial fit parameters
-    popt, pcov = curve_fit(model, local_x, local_y, p0=free_p0, maxfev=20000)
+    try:
+        popt, pcov = curve_fit(model, local_x, local_y, p0=free_p0, maxfev=20000)
+    except FIT_ERRORS as err:
+        return None, f"initial fit failed ({type(err).__name__})", empty_filtering()
+
     h, a, mu, sigma = popt
+
+    # an unbounded fit can wander off. Reject it if it left the spectrum, which would also give an empty second window
+    if not np.all(np.isfinite(popt)) or not (spectrum.wavelength.min() <= mu <= spectrum.wavelength.max()):
+        return None, "initial fit diverged", empty_filtering()
 
     # get peak width
     sigma = abs(sigma)
@@ -118,6 +153,9 @@ def fit_gaussian(plot: figure, spectrum: Spectrum, p0: dict, snr_limit: float):
     final_pad = FINAL_LOCAL_WIN_WIDTH * sigma
     local_mask = (spectrum.wavelength >= mu - final_pad) & (spectrum.wavelength <= mu + final_pad)
     local_x, local_y = spectrum.wavelength[local_mask], spectrum.flux[local_mask]
+
+    if len(local_x) < MIN_FIT_POINTS:
+        return None, f"final window too small ({len(local_x)} px)", empty_filtering()
 
     # create model from fit parameters and subtract from local flux
     model_free = make_gaussian({})
@@ -134,16 +172,26 @@ def fit_gaussian(plot: figure, spectrum: Spectrum, p0: dict, snr_limit: float):
     sigma0 = max(sigma, d_pix)
 
     # get final fit
-    popt, pcov = curve_fit(model, local_x, local_y, p0=[a0, mu0, sigma0], maxfev=20000)
+    try:
+        popt, pcov = curve_fit(model, local_x, local_y, p0=[a0, mu0, sigma0], maxfev=100000)
+    except FIT_ERRORS as err:
+        return None, f"final fit failed ({type(err).__name__})", empty_filtering()
+
+    if not np.all(np.isfinite(popt)):
+        return None, "final fit diverged", empty_filtering()
 
     # set up params dict
-    params = {"h": continuum_h}
-    for name, val in zip(("a", "mu", "sigma"), popt):
-        params[name] = val
+    a_fit, mu_fit, sigma_fit = popt
+    sigma_fit = abs(sigma_fit)
+    params = {"h": continuum_h, "a": a_fit, "mu": mu_fit, "sigma": sigma_fit}
 
-    # clip final x for plotting and get final y
-    x_mask = (spectrum.wavelength >= mu - FINAL_PLOTTING_WIDTH * sigma) & (spectrum.wavelength <= mu + FINAL_PLOTTING_WIDTH * sigma)
+    # clip final x for plotting around the refined fit, not the first-stage one
+    x_mask = (spectrum.wavelength >= mu_fit - FINAL_PLOTTING_WIDTH * sigma_fit) & (spectrum.wavelength <= mu_fit + FINAL_PLOTTING_WIDTH * sigma_fit)
     final_x = spectrum.wavelength[x_mask]
+
+    if len(final_x) < MIN_FIT_POINTS:
+        return None, f"final model window too small ({len(final_x)} px)", empty_filtering()
+
     final_y = model(final_x, *popt)
 
     # smooth local y and subtract, use MAD to estimate local noise
@@ -169,7 +217,7 @@ def fit_gaussian(plot: figure, spectrum: Spectrum, p0: dict, snr_limit: float):
     }
 
     # discard peaks that cover far too much of the spectrum
-    if peak_width > 0.1 * (spectrum.wavelength.max() - spectrum.wavelength.min()):
+    if peak_width > 100:
         return None, f"width too wide ({peak_width:.2f})", filtering
 
     if DEBUG:
@@ -200,50 +248,70 @@ def fit_gaussian(plot: figure, spectrum: Spectrum, p0: dict, snr_limit: float):
 
 def detect_features(plot: figure, spectrum: Spectrum, min_prominence: float, smoothing: int):
     """
-    Identifies features in a spectrum
+    Identifies emission and absorption features in a spectrum.
     """
 
-    flux_smooth = gaussian_filter1d(spectrum.flux, sigma=smoothing)
+    # Ensure NumPy arrays
+    flux = np.asarray(spectrum.flux, dtype=float)
+    wavelength = np.asarray(spectrum.wavelength, dtype=float)
 
-    # emission peaks
+    if flux.ndim != 1 or wavelength.shape != flux.shape:
+        raise ValueError("Flux and wavelength must be matching 1-D arrays")
+
+    if not np.isfinite(flux).all():
+        raise ValueError("Flux contains NaN or infinite values")
+
+    # Smooth flux
+    flux_smooth = gaussian_filter1d(flux, sigma=smoothing) if smoothing > 0 else flux
+
+    # Emission peaks
     em_peaks, em_props = find_peaks(flux_smooth, prominence=min_prominence, width=MIN_WIDTH)
 
-    # absorption peaks
+    # Absorption peaks
     abs_peaks, abs_props = find_peaks(-flux_smooth, prominence=min_prominence, width=MIN_WIDTH)
 
-    # combine
+    # Combine results
     peaks = np.concatenate([em_peaks, abs_peaks])
-    signs = np.concatenate([np.ones(len(em_peaks), dtype=int), -np.ones(len(abs_peaks), dtype=int)])
-    prominences = np.concatenate([em_props["prominences"], abs_props["prominences"]])
-    widths = np.concatenate([em_props["widths"], abs_props["widths"]])
 
-    # generate score from prominence and width
-    score = PROM_WEIGHT * prominences + SEP_WEIGHT * widths
+    columns = ["idx", "sign", "prominence", "width", "score", "vel", "flux"]
 
-    data = pd.DataFrame({"idx": peaks, "sign": signs, "prominence": prominences, "width": widths, "score": score}).sort_values("idx")
+    # Handle no detected peaks
+    if len(peaks) == 0:
+        return pd.DataFrame(columns=columns)
 
+    data = pd.DataFrame(
+        {
+            "idx": peaks,
+            "sign": np.concatenate([np.ones(len(em_peaks), dtype=int), -np.ones(len(abs_peaks), dtype=int)]),
+            "prominence": np.concatenate([em_props["prominences"], abs_props["prominences"]]),
+            "width": np.concatenate([em_props["widths"], abs_props["widths"]]),
+        }
+    )
+
+    # Score peaks
+    data["score"] = PROM_WEIGHT * data["prominence"] + SEP_WEIGHT * data["width"]
+
+    data = data.sort_values("idx")
+
+    # Keep highest-scoring peaks within MIN_SEP
     keep = []
-    last_idx = None
-    for _, row in data.iterrows():
-        if last_idx is None:
-            keep.append(row)
-            last_idx = row["idx"]
-            continue
 
-        # keep only best of two close peaks
-        if row["idx"] - last_idx < MIN_SEP:
+    for row in data.to_dict("records"):
+        if keep and row["idx"] - keep[-1]["idx"] < MIN_SEP:
             if row["score"] > keep[-1]["score"]:
                 keep[-1] = row
         else:
             keep.append(row)
-            last_idx = row["idx"]
 
     data = pd.DataFrame(keep)
 
-    data["vel"] = spectrum.wavelength[data["idx"].to_numpy(dtype=int)]
-    data["flux"] = spectrum.flux[data["idx"].to_numpy(dtype=int)]
+    # Index using NumPy arrays
+    idx = data["idx"].to_numpy(dtype=int)
 
-    return data
+    data["vel"] = wavelength[idx]
+    data["flux"] = flux[idx]
+
+    return data[columns].reset_index(drop=True)
 
 
 def subtract_peak(wavelength: np.ndarray, flux: np.ndarray, model_x: np.ndarray, model_y: np.ndarray, h: float):
@@ -279,7 +347,7 @@ def remove_false_features(plot, spectrum, fits):
 
     # running median window
     window = 200
-    continuum = median_filter(resid_flux, size=window)
+    continuum = pd.Series(resid_flux).rolling(window, center=True, min_periods=1).median().to_numpy()
 
     # running Median Absolute Deviation window to get width of continuum
     sigma = generic_filter(resid_flux, mad_sigma, size=window)
@@ -290,9 +358,13 @@ def remove_false_features(plot, spectrum, fits):
 
         # get value at peak of feature
         peak_val = fit["model_y"].max() if fit["sign"] == 1 else fit["model_y"].min()
+        cont, sig = continuum[idx], sigma[idx]
 
-        # filter out features where the peak value is close to the continuum
-        if np.abs(peak_val - continuum[idx]) > 3 * sigma[idx]:
+        if DEBUG:
+            print(f"mu={fit['mu']:.3f}  peak={peak_val:.3f}  continuum={cont:.3f}  sigma={sig:.3f}  |peak-cont|/sigma={abs(peak_val - cont) / sig:.2f}")
+
+        # if the continuum or noise can't be estimated, keep the fit rather than silently dropping it
+        if not (np.isfinite(cont) and np.isfinite(sig)) or np.abs(peak_val - cont) > FALSE_FEATURE_SIGMA * sig:
             keep.append(fit)
 
     if DEBUG:
@@ -302,7 +374,7 @@ def remove_false_features(plot, spectrum, fits):
     return keep
 
 
-def do_fitting(plot: figure, spectrum: Spectrum, prom: float = 2, smooth: int = 3, snr: float = 3, **kwargs) -> figure | Quantity:
+def do_fitting(plot: figure, spectrum: Spectrum, prom: float = 2, smooth: int = 3, snr: float = 3, **kwargs) -> figure | None:
     """
     Identifies and fits any number of spectral absorption and emission features
     """
@@ -337,13 +409,21 @@ def do_fitting(plot: figure, spectrum: Spectrum, prom: float = 2, smooth: int = 
         fit, response, filter = fit_gaussian(plot, spectrum_copy, p0, snr_limit=snr)
 
         if fit:
+            fit["row"] = index  # remember which candidate this fit came from
             fits.append(fit)
 
         responses.append(response)
         filtering.append(filter)
 
     # remove fake features that result from two close real features
-    fits = remove_false_features(plot, spectrum_copy, fits)
+    candidates = fits
+    fits = remove_false_features(plot, spectrum_copy, candidates)
+
+    # use id() because fit not in fits raises ambiguity error with arrays
+    kept = {id(fit) for fit in fits}
+    for fit in candidates:
+        if id(fit) not in kept:
+            responses[fit["row"]] = "removed as false feature"
 
     """
     final_mus = np.asarray([fit["mu"] for fit in fits])
@@ -369,16 +449,26 @@ def do_fitting(plot: figure, spectrum: Spectrum, prom: float = 2, smooth: int = 
         peak_val = fit["model_y"].max() if fit["sign"] == 1 else fit["model_y"].min()
         peaks.append(peak_val)
         renderers.append(line)
-    plot.add_tools(HoverTool(renderers=renderers, tooltips=[("Peak λ", "@wav{0.000} Å")]))
 
-    if kwargs.get("get_features"):
-        return np.asarray(features), peaks
+    if renderers:
+        plot.add_tools(HoverTool(renderers=renderers, tooltips=[("Peak λ", "@wav{0.000} Å")]))
 
     # plot smoothed flux
     plot.line(spectrum_copy.wavelength, flux_smooth, line_alpha=0.3, line_width=3, line_color="red", legend_label="Smoothed Flux")
 
+    # not user-facing: RV code only needs the numbers, and (None, None) means "nothing accepted"
+    if kwargs.get("get_features"):
+        if not features:
+            return None, None
+        return np.asarray(features), peaks
+
+    # no candidates at all: return the plot with just the smoothed flux
+    if peak_data.empty:
+        return format_plot("spectrum", plot)
+
     # peak filtering overlay
     filtering_df = pd.concat(pd.DataFrame(dct) for dct in filtering).reset_index(drop=True)
+
     if DEBUG:
         df = pd.DataFrame(
             {

@@ -68,7 +68,8 @@ def dispatch_plotting(
         all_figures = do_plotting(all_figures, plotting_func, plot_method, containers, target, **kwargs)
 
     else:
-        surveys = list(set(ctnr.survey for ctnr in containers))
+        # preserve order
+        surveys = list(dict.fromkeys(ctnr.survey for ctnr in containers))
 
         for survey in surveys:
             survey_containers = [ctnr for ctnr in containers if ctnr.survey == survey]

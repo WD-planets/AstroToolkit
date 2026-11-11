@@ -10,18 +10,26 @@ from ..colours import get_palette
 
 # wavelengths in Angstroms
 OVERLAY_LINES = [
-    {"label": "Hydrogen", "wavelength": 8503},
-    {"label": "Hydrogen", "wavelength": 8454},
-    {"label": "Hydrogen", "wavelength": 8598},
-    {"label": "Hydrogen", "wavelength": 8665},
-    {"label": "Hydrogen", "wavelength": 6562, "line_label": r"\[\text{H}\alpha\]"},
-    {"label": "Hydrogen", "wavelength": 4862, "line_label": r"\[\text{H}\beta\]"},
-    {"label": "Hydrogen", "wavelength": 4340, "line_label": r"\[\text{H}\gamma\]"},
+    # Paschen series (n=18 -> 10 -> 3)
+    *[{"label": "Hydrogen", "wavelength": w} for w in [8437.959, 8467.257, 8502.486, 8545.386, 8598.395, 8665.022, 8750.476, 8862.786, 9014.913]],
+    # Balmer series
+    {"label": "Hydrogen", "wavelength": 6562.797, "line_label": r"\[\text{H}\alpha\]"},
+    {"label": "Hydrogen", "wavelength": 4861.329, "line_label": r"\[\text{H}\beta\]"},
+    {"label": "Hydrogen", "wavelength": 4340.462, "line_label": r"\[\text{H}\gamma\]"},
     {"label": "Hydrogen", "wavelength": 4101.734, "line_label": r"\[\text{H}\delta\]"},
-    *[{"label": "Helium", "wavelength": w} for w in [4472, 4686, 4713, 4921, 5016, 5876, 6678]],
-    *[{"label": "Sodium", "wavelength": w} for w in [8183, 8195]],
-    *[{"label": "Calcium", "wavelength": w} for w in [3934, 3967, 8498, 8542, 8662]],
-    *[{"label": "Calcium II", "wavelength": w} for w in [3608, 3854, 4109, 4383, 4737, 5165, 5636, 6191]],
+    {"label": "Hydrogen", "wavelength": 3970.071, "line_label": r"\[\text{H}\epsilon\]"},
+    {"label": "Hydrogen", "wavelength": 3889.048, "line_label": r"\[\text{H}8\]"},
+    {"label": "Hydrogen", "wavelength": 3835.384, "line_label": r"\[\text{H}9\]"},
+    {"label": "Hydrogen", "wavelength": 3797.897, "line_label": r"\[\text{H}10\]"},
+    # He I, plus He II 4685.684 and 5411.52
+    *[{"label": "Helium", "wavelength": w} for w in [3888.643, 4026.206, 4387.929, 4471.501, 4685.684, 4713.174, 4921.931, 5015.678, 5411.52, 5875.671, 6678.152, 7065.249, 7281.351]],
+    *[{"label": "Sodium", "wavelength": w} for w in [5889.950, 5895.924, 8183.256, 8194.821]],
+    # Ca II H & K, Ca I 4226.727, Ca II infrared triplet
+    *[{"label": "Calcium", "wavelength": w} for w in [3933.661, 3968.467, 4226.727, 8498.018, 8542.089, 8662.140]],
+    # Mg II 4481 blend, Mg I b triplet
+    *[{"label": "Magnesium", "wavelength": w} for w in [4481.222, 5167.322, 5172.684, 5183.604]],
+    # unchanged from the previous list - not atomic Ca II
+    # *[{"label": "Calcium II", "wavelength": w} for w in [3608, 3854, 4109, 4383, 4737, 5165, 5636, 6191]],
 ]
 
 

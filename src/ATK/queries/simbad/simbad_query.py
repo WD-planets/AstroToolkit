@@ -6,23 +6,49 @@ from astropy.coordinates import SkyCoord, search_around_sky
 from astropy.units import Quantity
 from astroquery.simbad import Simbad
 
-from ...utilities.defaults import CONNECTION_ERRORS, RETURNS
+from ...utilities.defaults import RETURNS
+from ...configuration.base_config import BASE_CONFIG
+import warnings
+from pyvo.dal.exceptions import DALServiceError
+from requests.exceptions import RequestException
+
+ROW_LIMIT = -1
+
+
+def get_simbad():
+    mirror = BASE_CONFIG._get("global_settings", "simbad_mirror")
+
+    if not mirror or "://" in mirror or "/" in mirror:
+        raise ValueError(f"Invalid VizieR mirror hostname: {mirror!r}")
+
+    simbad = Simbad()
+    simbad.server = mirror
+    simbad.ROW_LIMIT = ROW_LIMIT
+
+    return simbad
 
 
 def get_ids(coords: list[SkyCoord], radius: Quantity):
-    simbad = Simbad()
-    simbad.ROW_LIMIT = -1
-
     if isinstance(coords, SkyCoord):
         targets_list = [coords]
     else:
         targets_list = list(coords)
 
-    target_coords = SkyCoord(ra=[t.ra for t in targets_list], dec=[t.dec for t in targets_list], frame="icrs")
+    target_coords = SkyCoord(
+        ra=[t.ra for t in targets_list],
+        dec=[t.dec for t in targets_list],
+        frame="icrs",
+    )
 
     try:
+        simbad = get_simbad()
         response = simbad.query_region(target_coords, radius=radius)
-    except Exception:
+    except (DALServiceError, RequestException) as e:
+        warnings.warn(
+            f"SIMBAD identification failed ({type(e).__name__}). Overlay sources will be displayed without SIMBAD identifiers.",
+            RuntimeWarning,
+        )
+
         return RETURNS.EXCEPTION
 
     if response is None or len(response) == 0:

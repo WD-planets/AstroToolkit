@@ -3,7 +3,7 @@ from pathlib import Path
 PATH = Path.home() / ".AstroToolkit" / "ATK_config.ini"
 
 DEFAULTS = {
-    "global_settings": {"unit_format": "symbol"},
+    "global_settings": {"unit_format": "symbol", "vizier_mirror": "vizier.cds.unistra.fr", "simbad_mirror": "simbad.cds.unistra.fr", "vizier_caching": True},
     "plot_settings": {
         "cache_time": 3600,
         "size": 500,
@@ -22,7 +22,10 @@ DEFAULTS = {
 
 CONFIG_KEY_DEFS = {
     "global_settings": {
-        "unit_format": "Sets the default format when printing an astropy :class:`~astropy.units.Quantity`, from (symbol, text)."
+        "unit_format": "Sets the default format when printing an astropy :class:`~astropy.units.Quantity`, from (symbol, text).",
+        "vizier_mirror": "Sets the default mirror to use in Vizier queries throughout the package. Can be helpful if Vizier is experiencing downtime.",
+        "simbad_mirror": "Sets the default mirror to use in SIMBAD queries throughout the package. Can be helpful is SIMBAD is experiencing downtime.",
+        "vizier_caching": "If true, vizier results are read from the local cache where available.",
     },
     "plot_settings": {
         "cache_time": "Sets the duration for which figures (i.e. HTML pages) are cached to the ``~/.AstroToolkit/cached_figures`` directory in seconds.",

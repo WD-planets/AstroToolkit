@@ -1,15 +1,11 @@
-import warnings
-
 import numpy as np
 import pandas as pd
-from astropy import units as u
 from astropy.units import Quantity
 from scipy import stats
 
 from ...utilities.units import _align_to_unit, _strip_unit
 
 np.seterr(divide="ignore")
-warnings.simplefilter("ignore", category=RuntimeWarning)
 
 
 def bin_by_size(x: np.ndarray, ys: list[np.ndarray], y_errs: list[np.ndarray], size: float):
@@ -36,11 +32,13 @@ def do_binning(x: np.ndarray, ys: list[np.ndarray], y_errs: list[np.ndarray], bi
         x_vals, x_unit = _strip_unit(x)
         err_vals = _align_to_unit(err, y_unit, "y_err", "y")
 
-        weights = 1 / np.power(err_vals, 2)
-        numerator, bin_edges, _ = stats.binned_statistic(x_vals, y_vals * weights, statistic="sum", bins=bins)
-        denominator, _, _ = stats.binned_statistic(x_vals, weights, statistic="sum", bins=bin_edges)
-        w_mean = numerator / denominator
-        w_mean_err = np.sqrt(1.0 / denominator)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            weights = 1 / np.power(err_vals, 2)
+            numerator, bin_edges, _ = stats.binned_statistic(x_vals, y_vals * weights, statistic="sum", bins=bins)
+            denominator, _, _ = stats.binned_statistic(x_vals, weights, statistic="sum", bins=bin_edges)
+            w_mean = numerator / denominator
+            w_mean_err = np.sqrt(1.0 / denominator)
+
         mid_bins = (bin_edges[1:] + bin_edges[:-1]) / 2
         df = pd.DataFrame({"w_mean": w_mean, "w_mean_err": w_mean_err, "mid_bins": mid_bins})
         df = df.dropna()
@@ -58,9 +56,7 @@ def do_binning(x: np.ndarray, ys: list[np.ndarray], y_errs: list[np.ndarray], bi
     return x_bins, out_ys, out_y_errs
 
 
-def bin_nd(
-    x: np.ndarray, ys: list[np.ndarray], errs: list[np.ndarray] | None = None, bins: int | None = None, size: Quantity | float | None = None
-):
+def bin_nd(x: np.ndarray, ys: list[np.ndarray], errs: list[np.ndarray] | None = None, bins: int | None = None, size: Quantity | float | None = None):
     if (bins is None) == (size is None):
         raise ValueError("Exactly one of 'bins', 'size' must be provided.")
     while len(errs) < len(ys):

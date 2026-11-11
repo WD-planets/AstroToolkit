@@ -2,7 +2,7 @@ from bokeh.models import GridBox, InlineStyleSheet, Label, Range1d, TabPanel, Ta
 from bokeh.plotting import figure
 
 from ...configuration.base_config import BASE_CONFIG
-from ...plotting.datatable.plot_datatable import autosize_table
+from ...plotting.datatable.plot_datatable import fit_table_font, autosize_table
 from ...structures.DataPages import DataPages
 from ...structures.DataSet import DataSet
 from ...structures.methods.apply import unpack_layout
@@ -15,19 +15,19 @@ TEXT_FONT = str(BASE_CONFIG._get("datapage_settings", "font"))
 
 def format_datatable(table, height, width):
     grid_size = BASE_CONFIG._get("datapage_settings", "grid_size")
+    target_width = grid_size * width
+    target_height = grid_size * height
 
     table.min_width = 0
-    table = autosize_table(table, table.source, TEXT_SIZE, grid_size * height)
-    table.width = grid_size * width
-    table.height = grid_size * height
 
+    base_font_pt = float(str(TEXT_SIZE).replace("pt", ""))
+    text_font = str(BASE_CONFIG._get("plot_settings", "font"))
+    font_pt = fit_table_font(table, target_width, base_font_pt, text_font)
+
+    table = autosize_table(table, table.source, f"{font_pt}pt", target_height)
+    table.width = target_width
+    table.height = target_height
     table.sizing_mode = "fixed"
-
-    style_sheet = InlineStyleSheet(
-        css=f".slick-header-columns {{background-color: #e0e0e0 !important;font-family: {TEXT_FONT.lower()};font-size: {int(TEXT_SIZE[:-2])}pt; font-weight: normal}}.slick-row {{font-size: {int(TEXT_SIZE[:-2])}pt; font-weight: normal}}"
-    )
-
-    table.stylesheets = [style_sheet]
 
     return table
 
@@ -219,6 +219,7 @@ def prepare_datasets(key: str, datasets: list[DataSet]):
     plot_dict, ctnr_dict, plot_ctnr_map = {}, {}, {}
     for dataset in datasets:
         ctnrs = [ctnr for ctnr in dataset.data if ctnr._target_key == key]
+
         if not dataset.figure:
             dataset.plot()
         plot_ids = [ctnr._plot_id for ctnr in ctnrs]
@@ -281,6 +282,10 @@ def get_datapage(layout: list[list]):
     plot_map = {}
     for index, key in enumerate(target_keys):
         plots, ctnrs, plot_ctnr_map = prepare_datasets(key, datasets)
+
+        # print(plots)
+        # print(ctnrs)
+        # print(plot_ctnr_map)
 
         grid_children = []
 

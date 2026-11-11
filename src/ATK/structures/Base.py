@@ -1,6 +1,6 @@
 import copy
 import types
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Self
 
 import numpy
@@ -57,7 +57,9 @@ def manage_inplace(structure: any, inplace: bool):
             figure = structure.figure
             structure.figure = None
             struct_copy = copy.deepcopy(structure)
-            struct_copy.figure = figure
+
+            # replace figure in original DataSet
+            structure.figure = figure
 
             return struct_copy
         return copy.deepcopy(structure)

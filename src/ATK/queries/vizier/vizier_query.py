@@ -7,6 +7,7 @@ from astroquery.exceptions import NoResultsWarning
 from astroquery.vizier import Vizier
 
 from ...configuration.survey_config import SURVEY_CONFIG
+from ...configuration.base_config import BASE_CONFIG
 from ...structures.Record import Record
 from ...structures.Target import Target
 from ...utilities.defaults import CONNECTION_ERRORS, RETURNS
@@ -16,16 +17,34 @@ warnings.simplefilter("ignore", category=NoResultsWarning)
 # ensure all rows are returned
 ROW_LIMIT = -1
 Vizier.ROW_LIMIT = -1
+TIMEOUT = 120
 
 
+def get_vizier(**kwargs):
+    mirror = BASE_CONFIG._get("global_settings", "vizier_mirror")
+
+    if not mirror or "://" in mirror or "/" in mirror:
+        raise ValueError(f"Invalid VizieR mirror hostname: {mirror!r}")
+
+    return Vizier(
+        columns=kwargs.get("columns") or ["**"],
+        column_filters=kwargs.get("column_filters") or {},
+        row_limit=ROW_LIMIT,
+        timeout=TIMEOUT,
+        vizier_server=mirror,
+    )
+
+
+"""
 def check_catalogue_exists(catalogue: str) -> bool:
-    v = Vizier()
+    v = Vizier(vizier_server=BASE_CONFIG._get("global_settings", "vizier_mirror"))
     result = v.find_catalogs(catalogue)
 
-    if list(result.keys())[0] is None:
+    if not result:
         raise ValueError(f"Failed to find Vizier catalogue '{catalogue}'.")
 
     return bool(result)
+"""
 
 
 def query_by_position(position: SkyCoord, radius: float, catalogue: str) -> pd.DataFrame | None | int:
@@ -33,11 +52,12 @@ def query_by_position(position: SkyCoord, radius: float, catalogue: str) -> pd.D
     Returns a DataFrame of Vizier catalogue data within a given radius of a given position, sorted by distance to the target
     """
 
-    check_catalogue_exists(catalogue)
+    cache = BASE_CONFIG._get("global_settings", "vizier_caching", True)
 
-    v = Vizier(columns=["**"], row_limit=ROW_LIMIT)
     try:
-        data = v.query_region(position, width=radius, catalog=catalogue)
+        # check_catalogue_exists(catalogue)
+        v = get_vizier()
+        data = v.query_region(position, width=radius, catalog=catalogue, cache=cache)
     except CONNECTION_ERRORS:
         return RETURNS.EXCEPTION
 
@@ -63,10 +83,11 @@ def gaia_query_by_source(source: int, kind="data") -> pd.DataFrame | RETURNS:
     else:
         raise ValueError(f"Unexpected Gaia query by source kind '{kind}'.")
 
-    v = Vizier(columns=["**"], column_filters={"Source": f"=={source}"}, row_limit=ROW_LIMIT)
+    cache = BASE_CONFIG._get("global_settings", "vizier_caching", True)
 
     try:
-        data = v.query_constraints(catalog=catalogue, Source=source)
+        v = get_vizier(columns=["**"], column_filters={"Source": f"=={source}"})
+        data = v.query_constraints(catalog=catalogue, Source=source, cache=cache)
     except CONNECTION_ERRORS:
         return RETURNS.EXCEPTION
 

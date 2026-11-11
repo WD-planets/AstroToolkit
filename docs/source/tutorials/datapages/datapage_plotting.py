@@ -10,7 +10,7 @@ ATK supports the creation of **datapages** as a means of neatly combining plots 
 # isort: skip_file
 from bokeh.document import Document
 from ATK.Config import CONFIG
-CONFIG.reset()
+# CONFIG.reset()
 CONFIG["datapage_settings"]["grid_size"] = 150
 CONFIG["datapage_settings"]["font_size"] = 6
 # sphinx_gallery_end_ignore

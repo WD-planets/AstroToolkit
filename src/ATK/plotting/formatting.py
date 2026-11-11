@@ -63,6 +63,9 @@ def format_plot(kind: str, plot: figure, force_square: bool = False):
     Formats the aesthetics of plots using the ATK config
     """
 
+    if plot is None:
+        return None
+
     # resize
     dimensions = PLOT_DIMENSIONS[kind]
     width = int(BASE_CONFIG._get("plot_settings", "size")) * dimensions[0]
