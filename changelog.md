@@ -111,6 +111,17 @@ Changes
 - Added path to SDSS spectral query in I/O tutorial
 
 
+2.0.6 Changes
+=============
+- Renamed 'fname' argument to 'path' in datapage methods (in line with other structures + documentation)
+- Fixed weights order in timeseries PDM
+- Added support for Gaia DR4 (gaia_dr4) light curve queries.
+- Fixed an issue with opening plots using an incorrect parameter name (fname -> path)
+- Fixed an issue with rebuilding docs, was previously rebuilding data files each time due to triggering of ATK version change check. This is now overriden with an environment variable
+
+
+
+
 ===============
 To-Do Pre-Paper
 ===============
@@ -171,3 +182,21 @@ improved testing
 - add annotations to ATK keywords in fits headers
 - let spectral peak fitting work in velocity-space (?)
 - image overlay DataFrame -> Table
+
+
+PUSH STEPS
+==========
+
+For a version _._._, e.g. 2.0.1:
+
+   git add . && git status
+   git commit -m "Release _._._"
+
+   git tag v_._._a_
+   git push origin v_._._a_
+
+   git tag -d v_._._a_
+   git push origin :refs/tags/v_._._a_
+
+   git tag v_._._
+   git push origin latest v_._._

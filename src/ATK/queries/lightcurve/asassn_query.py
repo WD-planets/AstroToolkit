@@ -18,10 +18,8 @@ def query(target: Target, **kwargs: dict):
     radius = kwargs["radius"].to(u.deg).value
 
     try:
-        data = client.cone_search(
-            ra_deg=target.coords.ra.value, dec_deg=target.coords.dec.value, radius=radius, catalog="master_list", download=True
-        )
-    except CONNECTION_ERRORS:
+        data = client.cone_search(ra_deg=target.coords.ra.value, dec_deg=target.coords.dec.value, radius=radius, catalog="master_list", download=True)
+    except CONNECTION_ERRORS + (ValueError,):
         return RETURNS.EXCEPTION
 
     if data is None:

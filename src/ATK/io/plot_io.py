@@ -203,10 +203,10 @@ def open(structure: DataSet, keys: list, fname=Path | str | None, **kwargs: dict
     show(structure.figure)
 
 
-def open_basic(plot: figure, prefix: str, title: str, fname=Path | str | None):
+def open_basic(plot: figure, prefix: str, title: str, path=Path | str | None):
     tmp_dir = os.path.expanduser("~/.AstroToolkit/cached_figures")
 
-    if not fname:
+    if not path:
         os.makedirs(tmp_dir, exist_ok=True)
 
         with tempfile.NamedTemporaryFile(suffix=".html", prefix=prefix, dir=tmp_dir, delete=False) as tmpfile:
@@ -214,7 +214,7 @@ def open_basic(plot: figure, prefix: str, title: str, fname=Path | str | None):
 
             output_file(tmp_html, title=title)
     else:
-        output_file(fname, title=title)
+        output_file(path, title=title)
 
     # clear cache directory of any old figures
     for f in glob.glob(os.path.join(tmp_dir, "*.html")):

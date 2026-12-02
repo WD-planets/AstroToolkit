@@ -41,6 +41,7 @@ def phase_dispersion_pdm(lc, freq, nbins=10, min_per_bin=5):
     idx = np.argsort(phase)
     phase = phase[idx]
     flux = flux[idx]
+    weights = weights[idx]
 
     # bin edges
     bins = np.linspace(0, 1, nbins + 1)

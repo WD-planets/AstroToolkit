@@ -12,7 +12,11 @@ from bokeh.resources import CDN
 from ATK.Config import CONFIG
 from ATK.utilities.docstrings import ATTR_DOCSTRINGS
 
+
 release = pkg_version("AstroToolkit").split(".dev")[0]
+
+# use the saved tutorial data regardless of the ATK version that created it
+os.environ["ATK_IGNORE_FILE_VERSION"] = "1"
 
 CONFIG["plot_settings"]["titles"] = False
 CONFIG["datapage_settings"]["grid_size"] = 150

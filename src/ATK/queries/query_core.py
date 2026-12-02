@@ -195,19 +195,19 @@ def recreate_struct(kind: str, targeting: list[Target], **arguments) -> DataSet:
     structure = read(arguments["path"])
 
     primary_header = fits.open(arguments["path"])[0].header
+
+    # used in tutorials to avoid overwriting with every new version
+    ignore_version = os.environ.get("ATK_IGNORE_FILE_VERSION") == "1"
+
     if not primary_header.get("ATK_VER"):
         warnings.warn("Could not determine ATK version from local file.")
     else:
-        if primary_header["ATK_VER"] != get_package_version():
-            warnings.warn(
-                f"ATK version has changed since file '{arguments['path']}' was generated. Query will be re-run and local file will be overwritten."
-            )
+        if primary_header["ATK_VER"] != get_package_version() and not ignore_version:
+            warnings.warn(f"ATK version has changed since file '{arguments['path']}' was generated. Query will be re-run and local file will be overwritten.")
             return None
 
         if primary_header["ATK_EXCEPTION"]:
-            warnings.warn(
-                f"Exception was encountered during data retrieval for file '{arguments['path']}'. Query will be re-run and local file will be overwritten."
-            )
+            warnings.warn(f"Exception was encountered during data retrieval for file '{arguments['path']}'. Query will be re-run and local file will be overwritten.")
             return None
 
     current_key = make_cache_key(kind, targeting, arguments)

@@ -53,29 +53,29 @@ class DataPages:
     # IO stuff
     # ========
 
-    def _open_by_key(self, key: str, fname: Path | str | None = None):
+    def _open_by_key(self, key: str, path: Path | str | None = None):
         from ..io.plot_io import open_basic as open_html
 
         plot_id = self._plot_map[key]
         for plot in self.figures:
             if plot.id == plot_id:
-                open_html(plot, fname=fname, prefix="datapage_", title="ATK DATAPAGE")
+                open_html(plot, path=path, prefix="datapage_", title="ATK DATAPAGE")
 
-    def _open_by_id(self, id: int, fname: Path | str | None = None):
+    def _open_by_id(self, id: int, path: Path | str | None = None):
         key = self._alias_map.get(f"id:{id}")
         if key is None:
             return
-        self._open_by_key(key, fname)
+        self._open_by_key(key, path)
 
-    def _open_by_coord(self, coord: SkyCoord, fname: Path | str | None = None, radius: Quantity | None = 3 * u.arcsec):
+    def _open_by_coord(self, coord: SkyCoord, path: Path | str | None = None, radius: Quantity | None = 3 * u.arcsec):
         for t in self.targets:
             if coord.separation(t.initial_coords) < radius:
-                self._open_by_key(t._key, fname)
+                self._open_by_key(t._key, path)
 
-    def _open_by_target(self, target: Target, fname: Path | str | None = None):
-        self._open_by_key(target._key, fname)
+    def _open_by_target(self, target: Target, path: Path | str | None = None):
+        self._open_by_key(target._key, path)
 
-    def open(self, target: Target | int, fname: Path | str | None = None) -> Self:
+    def open(self, target: Target | int, path: Path | str | None = None) -> Self:
         """
         Matches a **datapage** from ``figures`` to a specific target before opening it in the default browser.
 
@@ -88,7 +88,7 @@ class DataPages:
 
             Can be a :class:`~ATK.Models.Target` or a Gaia Source ID (``int``).
 
-        fname : :class:`~pathlib.Path` | str, optional
+        path : :class:`~pathlib.Path` | str, optional
             Path to which the matched **datapage** should be saved.
 
             If not provided, matched **datapages** are saved to the ``~/.AstroToolkit/cached_figures`` directory.
@@ -105,28 +105,28 @@ class DataPages:
 
         return self
 
-    def _save_by_key(self, key: str, fname: Path | str):
+    def _save_by_key(self, key: str, path: Path | str):
         plot_id = self._plot_map[key]
         for plot in self.figures:
             if plot.id == plot_id:
-                output_file(fname)
+                output_file(path)
                 bokeh_save(plot, title="ATK DATAPAGE")
 
-    def _save_by_id(self, id: int, fname: Path | str):
+    def _save_by_id(self, id: int, path: Path | str):
         key = self._alias_map.get(f"id:{id}")
         if key is None:
             return
-        self._save_by_key(key, fname)
+        self._save_by_key(key, path)
 
-    def _save_by_coord(self, coord: SkyCoord, fname: Path | str, radius: Quantity | None = 3 * u.arcsec):
+    def _save_by_coord(self, coord: SkyCoord, path: Path | str, radius: Quantity | None = 3 * u.arcsec):
         for t in self.targets:
             if coord.separation(t.initial_coords) < radius:
-                self._save_by_key(t._key, fname)
+                self._save_by_key(t._key, path)
 
-    def _save_by_target(self, target: Target, fname: Path | str):
-        self._save_by_key(target._key, fname)
+    def _save_by_target(self, target: Target, path: Path | str):
+        self._save_by_key(target._key, path)
 
-    def save(self, target: Target | int, fname: Path | str) -> Self:
+    def save(self, target: Target | int, path: Path | str) -> Self:
         """
         Matches a **datapage** from ``figures`` to a specific target before saving it to local files.
 
@@ -137,7 +137,7 @@ class DataPages:
 
             Can be a :class:`~ATK.Models.Target` or a Gaia Source ID (``int``).
 
-        fname : :class:`~pathlib.Path` | str
+        path : :class:`~pathlib.Path` | str
             Path to which the matched **datapage** should be saved.
         """
 
@@ -146,7 +146,7 @@ class DataPages:
             self._save_by_target(target)
         # id -> Target
         elif isinstance(target, int):
-            self._save_by_id(target, fname)
+            self._save_by_id(target, path)
         else:
             raise TypeError(f"Unsupported target type: {type(target)}")
 
